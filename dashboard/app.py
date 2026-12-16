@@ -1,20 +1,22 @@
 """
-VogueMind — Tableau de bord (Streamlit).
-
-Lit la base de restitution PostgreSQL :
-  - predictions      : scores de réachat écrits en temps réel par streaming/predict_stream.py
-  - ind_*            : indicateurs de ventes exportés par batch/export_to_postgres.py
-et le rapport du modèle (results/ml_metrics_<version>.json).
-La partie « Temps réel » se rafraîchit toute seule toutes les 5 secondes.
+VOGUEMIND | Fashion Analytics Platform
+Big Data Pipeline: Kafka -> Spark -> HDFS -> Spark ML -> PostgreSQL
 """
+
 import glob
 import json
 import os
+import textwrap
 
 import altair as alt
 import pandas as pd
 import psycopg2
 import streamlit as st
+
+
+# ============================================================
+# 1. CONFIGURATION
+# ============================================================
 
 PG = {
     "host": os.environ.get("POSTGRES_HOST", "postgres"),
@@ -23,166 +25,1185 @@ PG = {
     "user": os.environ.get("POSTGRES_USER", "voguemind"),
     "password": os.environ.get("POSTGRES_PASSWORD", "voguemind"),
 }
+
 RESULTS_DIR = os.environ.get("VOGUEMIND_RESULTS", "/app/results")
 REFRESH = os.environ.get("DASHBOARD_REFRESH", "5s")
-ACCENT = "#b5174f"
 
-st.set_page_config(page_title="VogueMind", layout="wide")
+NAVY = "#17243A"
+BURGUNDY = "#A52A50"
+GOLD = "#C49A6C"
+BG = "#F5F6F8"
+MUTED = "#778397"
 
+PAGES = [
+    "Accueil",
+    "Real-Time Intelligence",
+    "Sales Intelligence",
+    "Machine Learning Performance",
+]
+
+st.set_page_config(
+    page_title="VogueMind | Analytics",
+    page_icon="✦",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+
+# ============================================================
+# 2. HELPERS
+# ============================================================
+
+def html(block: str):
+    """
+    Render raw HTML/CSS without Markdown turning it into a code block.
+    Markdown treats lines indented by 4+ spaces (or blocks with blank
+    lines) as code, so we strip indentation and blank lines first.
+    """
+    cleaned = "\n".join(
+        line.strip()
+        for line in textwrap.dedent(block).splitlines()
+        if line.strip()
+    )
+    st.markdown(cleaned, unsafe_allow_html=True)
+
+
+# ============================================================
+# 3. CUSTOM CSS
+# ============================================================
+
+html("""
+<style>
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'DM Sans', sans-serif;
+}
+
+.stApp {
+    background: #F5F6F8;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
+.block-container {
+    padding: 2rem 3rem 3rem 3rem;
+    max-width: 1600px;
+}
+
+/* SIDEBAR */
+
+section[data-testid="stSidebar"] {
+    background: #17243A;
+}
+
+section[data-testid="stSidebar"] > div {
+    background: #17243A;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #FFFFFF;
+}
+
+section[data-testid="stSidebar"] hr {
+    border-color: #293B54;
+}
+
+/* Navigation labels */
+
+section[data-testid="stSidebar"] [data-testid="stRadio"] {
+    width: 100%;
+}
+
+/* remove the hidden widget label that created the empty space */
+section[data-testid="stSidebar"] [data-testid="stRadio"] [data-testid="stWidgetLabel"] {
+    display: none;
+}
+
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
+    gap: 4px;
+}
+
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
+    display: flex;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    width: 100%;
+    cursor: pointer;
+    transition: background 0.25s ease, transform 0.25s ease;
+}
+
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+    background: #293B54;
+    transform: translateX(3px);
+}
+
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    background: #293B54;
+}
+
+/* tighter spacing between sidebar elements */
+section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] {
+    gap: 0.5rem;
+}
+
+section[data-testid="stSidebar"] [data-testid="stRadio"] label p {
+    color: white !important;
+    font-size: 13px !important;
+}
+
+/* HERO */
+
+.hero {
+    background: #17243A;
+    padding: 35px 40px;
+    border-radius: 16px;
+    margin-bottom: 25px;
+    color: white;
+    position: relative;
+    overflow: hidden;
+}
+
+.hero-label {
+    color: #D8B99A;
+    font-size: 11px;
+    letter-spacing: 3px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.hero-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 43px;
+    font-weight: 700;
+    margin: 8px 0;
+    color: white;
+}
+
+.hero-subtitle {
+    color: #D5DCE7;
+    font-size: 14px;
+}
+
+.hero-tag {
+    display: inline-block;
+    margin-top: 17px;
+    background: #293B54;
+    border: 1px solid #53647A;
+    color: #E7D0BC;
+    border-radius: 30px;
+    padding: 7px 14px;
+    font-size: 11px;
+}
+
+/* SECTION TITLES */
+
+.section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 25px;
+    color: #17243A;
+    font-weight: 700;
+    margin: 15px 0 5px 0;
+}
+
+.section-subtitle {
+    color: #778397;
+    font-size: 12px;
+    margin-bottom: 18px;
+}
+
+/* KPI CARDS */
+
+div[data-testid="stMetric"] {
+    background: white;
+    border: 1px solid #E7EAF0;
+    border-radius: 12px;
+    padding: 20px 18px;
+    box-shadow: 0 3px 12px rgba(23,36,58,0.035);
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #778397;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+div[data-testid="stMetricValue"] {
+    color: #17243A;
+    font-size: 26px;
+    font-weight: 800;
+}
+
+/* CHART CARDS (containers created with key="card_...") */
+
+div[class*="st-key-card"] {
+    background: white;
+    border: 1px solid #E7EAF0;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+/* DATAFRAMES */
+
+div[data-testid="stDataFrame"] {
+    border: 1px solid #E7EAF0;
+    border-radius: 10px;
+}
+
+/* BUTTONS */
+
+.stButton button {
+    background: #A52A50;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+}
+
+.stButton button:hover {
+    background: #81203D;
+    color: white;
+}
+
+/* FOOTER */
+
+.footer {
+    text-align: center;
+    color: #8B95A5;
+    font-size: 11px;
+    padding: 30px 0 5px 0;
+}
+
+</style>
+""")
+
+
+# ============================================================
+# 4. DATABASE FUNCTIONS
+# ============================================================
 
 def query(sql):
-    """Renvoie un DataFrame, ou None si la table n'existe pas encore."""
+    """Execute SQL and return a DataFrame."""
+
     try:
-        with psycopg2.connect(**PG, connect_timeout=3) as conn:
+        with psycopg2.connect(**PG, connect_timeout=5) as conn:
             conn.set_client_encoding("UTF8")
             return pd.read_sql_query(sql, conn)
-    except Exception as exc:  # table absente, base pas encore prête…
+
+    except Exception as exc:
         st.session_state["last_error"] = str(exc).splitlines()[0]
         return None
 
 
-def fmt(n, digits=0):
-    return f"{n:,.{digits}f}".replace(",", " ") if n is not None else "—"
+def fmt(value, digits=0):
+    """Format numerical values safely."""
+
+    if value is None or pd.isna(value):
+        return "—"
+
+    return f"{value:,.{digits}f}".replace(",", " ")
 
 
-st.title("VogueMind")
-st.caption("Pipeline Big Data H&M · Kafka → Spark → HDFS → Spark ML → PostgreSQL")
+def section(title, subtitle=None):
+    html(f'<div class="section-title">{title}</div>')
 
-tab_live, tab_sales, tab_model = st.tabs(["Temps réel", "Ventes", "Modèle de réachat"])
-
-
-# --------------------------------------------------------------------------- temps réel
-with tab_live:
-    @st.fragment(run_every=REFRESH)
-    def live():
-        stats = query("""
-            SELECT COUNT(*) AS n, COALESCE(SUM(prediction), 0) AS n_pos,
-                   AVG(proba_rachat) AS p_moy,
-                   AVG(EXTRACT(EPOCH FROM scored_at - ingestion_ts)) AS latence,
-                   MAX(scored_at) AS derniere, MAX(model_version) AS version
-            FROM predictions""")
-        if stats is None or not int(stats["n"][0]):
-            st.info("Aucune prédiction pour l'instant. Lancer streaming/predict_stream.py "
-                    "puis envoyer des transactions avec ingestion/producer.py.")
-            return
-        s = stats.iloc[0]
-        c1, c2, c3, c4 = st.columns(4)
-        c1.metric("Transactions scorées", fmt(int(s["n"])))
-        c2.metric("Réachat prédit (7 jours)", f"{100 * s['n_pos'] / s['n']:.1f} %")
-        c3.metric("Probabilité moyenne", f"{s['p_moy']:.2f}")
-        c4.metric("Délai producer → base", f"{s['latence']:.1f} s" if pd.notna(s["latence"]) else "—")
-        st.caption(f"Dernière prédiction : {pd.to_datetime(s['derniere']):%d/%m/%Y %H:%M:%S} UTC "
-                   f"· modèle {s['version']}")
-
-        left, right = st.columns([3, 2])
-        per_min = query("""
-            SELECT date_trunc('minute', scored_at) AS minute, COUNT(*) AS transactions
-            FROM predictions GROUP BY 1 ORDER BY 1 DESC LIMIT 60""")
-        with left:
-            st.markdown("**Transactions scorées par minute**")
-            st.altair_chart(alt.Chart(per_min).mark_bar(color=ACCENT).encode(
-                x=alt.X("minute:T", title=None), y=alt.Y("transactions:Q", title=None),
-                tooltip=["minute:T", "transactions:Q"]).properties(height=240), use_container_width=True)
-        hist = query("SELECT proba_rachat FROM predictions ORDER BY scored_at DESC LIMIT 5000")
-        with right:
-            st.markdown("**Répartition des probabilités de réachat**")
-            st.altair_chart(alt.Chart(hist).mark_bar(color="#6b5b95").encode(
-                x=alt.X("proba_rachat:Q", bin=alt.Bin(step=0.1), title="probabilité"),
-                y=alt.Y("count():Q", title=None)).properties(height=240), use_container_width=True)
-
-        st.markdown("**Dernières transactions scorées**")
-        last = query("""
-            SELECT scored_at, transaction_id, LEFT(customer_id, 12) AS client, article_id, t_dat,
-                   ROUND(proba_rachat::numeric, 3) AS proba, prediction
-            FROM predictions ORDER BY scored_at DESC, transaction_id LIMIT 15""")
-        if last is not None:
-            last["client"] = last["client"] + "…"
-            last["prediction"] = last["prediction"].map({1: "oui", 0: "non"})
-            last = last.rename(columns={"scored_at": "scoré à", "t_dat": "date d'achat",
-                                        "proba": "proba réachat", "prediction": "réachat prédit"})
-            st.dataframe(last, hide_index=True, use_container_width=True)
-
-    live()
+    if subtitle:
+        html(f'<div class="section-subtitle">{subtitle}</div>')
 
 
-# --------------------------------------------------------------------------- ventes
-with tab_sales:
-    kpi = query("SELECT * FROM ind_kpi_global")
-    if kpi is None or kpi.empty:
-        st.info("Indicateurs non disponibles : lancer batch/indicators.py puis batch/export_to_postgres.py.")
+def empty_message(message):
+    st.info(message)
+
+
+def show_chart(chart, height=300):
+    st.altair_chart(
+        chart.properties(height=height),
+        use_container_width=True
+    )
+
+
+def dataframe_available(df):
+    """Check DataFrame availability without evaluating its truth value."""
+    return df is not None and not df.empty
+
+
+# ============================================================
+# 5. SIDEBAR NAVIGATION
+# ============================================================
+
+with st.sidebar:
+
+    html("""
+    <div style="padding:15px 5px 25px 5px;">
+    <div style="font-size:12px;letter-spacing:3px;color:#D8B99A;font-weight:700;">VOGUEMIND</div>
+    <div style="font-family:Georgia;font-size:25px;font-weight:bold;color:white;">Analytics</div>
+    <div style="font-size:11px;color:#B7C1D0;">Fashion Data Intelligence</div>
+    </div>
+    """)
+
+    st.markdown("---")
+
+    html("""
+    <p style="font-size:11px;letter-spacing:2px;color:#D8B99A;font-weight:700;">MAIN MENU</p>
+    """)
+
+    page = st.radio(
+        "\u200b",
+        PAGES,
+        index=0,
+        key="navigation",
+        label_visibility="collapsed",
+    )
+
+    st.markdown("---")
+
+    html("""
+    <p style="font-size:11px;letter-spacing:2px;color:#D8B99A;font-weight:700;">DATA INFRASTRUCTURE</p>
+    <div style="font-size:12px;line-height:2.5;color:white;">
+    <span style="color:#D8B99A;">●</span> Kafka — Ingestion<br>
+    <span style="color:#D8B99A;">●</span> HDFS — Storage<br>
+    <span style="color:#D8B99A;">●</span> Apache Spark — Processing<br>
+    <span style="color:#D8B99A;">●</span> Spark ML — Prediction<br>
+    <span style="color:#D8B99A;">●</span> PostgreSQL — Database
+    </div>
+    """)
+
+    st.markdown("---")
+
+    html("""
+    <div style="font-size:11px;color:#B7C1D0;">VogueMind<br>Big Data Analytics Project</div>
+    """)
+
+
+# ============================================================
+# 6. MAIN HEADER
+# ============================================================
+
+html("""
+<div class="hero">
+<div class="hero-label">FASHION INTELLIGENCE PLATFORM</div>
+<div class="hero-title">VogueMind</div>
+<div class="hero-subtitle">Transforming fashion transactions into actionable insights.</div>
+<div class="hero-tag">BIG DATA ANALYTICS &nbsp; | &nbsp; REAL-TIME INTELLIGENCE</div>
+</div>
+""")
+
+
+# ============================================================
+# PAGE 1 — ACCUEIL
+# ============================================================
+
+if page == "Accueil":
+
+    section(
+        "Executive Overview",
+        "A consolidated view of historical fashion transactions."
+    )
+
+    kpi = query("""
+        SELECT *
+        FROM ind_kpi_global
+    """)
+
+    if not dataframe_available(kpi):
+
+        empty_message(
+            "Historical indicators are not available. "
+            "Check whether the indicator tables have been populated."
+        )
+
     else:
-        k = kpi.iloc[0]
-        c1, c2, c3, c4, c5 = st.columns(5)
-        c1.metric("Transactions", fmt(int(k["nb_transactions"])))
-        c2.metric("Clients", fmt(int(k["nb_clients"])))
-        c3.metric("Articles", fmt(int(k["nb_articles"])))
-        c4.metric("Panier moyen", f"{k['panier_moyen']:.4f}")
-        c5.metric("Articles / panier", f"{k['articles_par_panier']:.2f}")
-        st.caption(f"Période : {k['premiere_date']} → {k['derniere_date']} · prix normalisés du dataset H&M")
 
-        days = query("SELECT t_dat, nb_ventes, nb_clients FROM ind_ventes_par_jour ORDER BY t_dat")
-        if days is not None:
-            st.markdown("**Ventes par jour**")
-            st.altair_chart(alt.Chart(days).mark_line(color=ACCENT, point=False).encode(
-                x=alt.X("t_dat:T", title=None), y=alt.Y("nb_ventes:Q", title="ventes"),
-                tooltip=["t_dat:T", "nb_ventes:Q", "nb_clients:Q"]).properties(height=260),
-                use_container_width=True)
+        k = kpi.iloc[0]
+
+        c1, c2, c3, c4, c5 = st.columns(5)
+
+        c1.metric("Transactions", fmt(k.get("nb_transactions")))
+        c2.metric("Unique Customers", fmt(k.get("nb_clients")))
+        c3.metric("Articles Sold", fmt(k.get("nb_articles")))
+        c4.metric("Average Basket", fmt(k.get("panier_moyen"), 4))
+        c5.metric("Items / Basket", fmt(k.get("articles_par_panier"), 2))
+
+        st.caption(
+            f"Historical period: "
+            f"{k.get('premiere_date')} → {k.get('derniere_date')}"
+        )
+
+    st.markdown("---")
+
+    left, right = st.columns([1.6, 1])
+
+    days = query("""
+        SELECT t_dat, nb_ventes
+        FROM ind_ventes_par_jour
+        ORDER BY t_dat
+    """)
+
+    with left:
+
+        with st.container(key="card_home_sales"):
+
+            section("Sales Evolution", "Daily transaction volume")
+
+            if dataframe_available(days):
+
+                chart = alt.Chart(days).mark_area(
+                    color=BURGUNDY,
+                    opacity=0.16,
+                    line={"color": BURGUNDY, "strokeWidth": 2}
+                ).encode(
+                    x=alt.X("t_dat:T", title="Date"),
+                    y=alt.Y("nb_ventes:Q", title="Transactions"),
+                    tooltip=["t_dat:T", "nb_ventes:Q"]
+                )
+
+                show_chart(chart, 300)
+
+            else:
+
+                empty_message("Daily sales data unavailable.")
+
+    rayon_home = query("""
+        SELECT index_group_name, part_ca_pct
+        FROM ind_ventes_par_rayon
+        ORDER BY part_ca_pct DESC
+    """)
+
+    with right:
+
+        with st.container(key="card_home_revenue"):
+
+            section("Revenue Distribution", "By product division")
+
+            if dataframe_available(rayon_home):
+
+                chart = alt.Chart(rayon_home).mark_arc(
+                    innerRadius=65,
+                    outerRadius=115
+                ).encode(
+                    theta=alt.Theta("part_ca_pct:Q"),
+                    color=alt.Color(
+                        "index_group_name:N",
+                        title="Division",
+                        scale=alt.Scale(scheme="tableau10")
+                    ),
+                    tooltip=["index_group_name", "part_ca_pct"]
+                )
+
+                show_chart(chart, 300)
+
+            else:
+
+                empty_message("Division data unavailable.")
+
+    st.markdown("---")
+
+    section("Best-Selling Products", "Top 10 products by transaction volume")
+
+    top_home = query("""
+        SELECT
+            article_id,
+            prod_name,
+            product_type_name,
+            colour_group_name,
+            nb_ventes
+        FROM ind_top_articles
+        ORDER BY nb_ventes DESC
+        LIMIT 10
+    """)
+
+    if dataframe_available(top_home):
+
+        st.dataframe(
+            top_home,
+            hide_index=True,
+            use_container_width=True,
+            column_config={
+                "article_id": "Article ID",
+                "prod_name": "Product",
+                "product_type_name": "Product Type",
+                "colour_group_name": "Color",
+                "nb_ventes": st.column_config.NumberColumn(
+                    "Sales",
+                    format="%d"
+                )
+            }
+        )
+
+    else:
+
+        empty_message("Product information unavailable.")
+
+
+# ============================================================
+# PAGE 2 — REAL-TIME INTELLIGENCE
+# ============================================================
+
+elif page == "Real-Time Intelligence":
+
+    section(
+        "Real-Time Intelligence",
+        "Monitor incoming transactions and customer repurchase predictions."
+    )
+
+    @st.fragment(run_every=REFRESH)
+    def live_dashboard():
+
+        stats = query("""
+            SELECT
+                COUNT(*) AS n,
+                COALESCE(SUM(prediction), 0) AS n_pos,
+                AVG(proba_rachat) AS p_moy,
+                AVG(
+                    EXTRACT(EPOCH FROM scored_at - ingestion_ts)
+                ) AS latence,
+                MAX(scored_at) AS derniere,
+                MAX(model_version) AS version
+            FROM predictions
+        """)
+
+        if not dataframe_available(stats) or int(stats["n"].iloc[0]) == 0:
+
+            empty_message(
+                "No predictions received yet. "
+                "Start predict_stream.py and the Kafka producer."
+            )
+
+            return
+
+        s = stats.iloc[0]
+
+        c1, c2, c3, c4 = st.columns(4)
+
+        c1.metric("Scored Transactions", fmt(s["n"]))
+
+        c2.metric(
+            "Predicted Repurchases",
+            f"{100 * s['n_pos'] / s['n']:.1f}%"
+        )
+
+        c3.metric("Average Probability", fmt(s["p_moy"], 3))
+
+        c4.metric(
+            "Average Latency",
+            f"{s['latence']:.2f} s" if pd.notna(s["latence"]) else "—"
+        )
+
+        st.caption(
+            f"Last prediction: {s['derniere']} UTC "
+            f"| Model: {s['version']}"
+        )
+
+        st.markdown("---")
 
         left, right = st.columns(2)
-        cat = query("SELECT * FROM ind_ventes_par_categorie ORDER BY nb_ventes DESC LIMIT 12")
-        if cat is not None:
-            with left:
-                st.markdown("**Ventes par groupe de produits**")
-                st.altair_chart(alt.Chart(cat).mark_bar(color=ACCENT).encode(
-                    y=alt.Y("product_group_name:N", sort="-x", title=None),
-                    x=alt.X("nb_ventes:Q", title=None),
-                    tooltip=["product_group_name", "nb_ventes", "part_ca_pct"]).properties(height=320),
-                    use_container_width=True)
-        rayon = query("SELECT * FROM ind_ventes_par_rayon ORDER BY nb_ventes DESC")
-        if rayon is not None:
-            with right:
-                st.markdown("**Part du chiffre d'affaires par rayon**")
-                st.altair_chart(alt.Chart(rayon).mark_arc(innerRadius=60).encode(
-                    theta="part_ca_pct:Q", color=alt.Color("index_group_name:N", title=None),
-                    tooltip=["index_group_name", "part_ca_pct"]).properties(height=320),
-                    use_container_width=True)
 
-        top = query("SELECT article_id, prod_name, product_type_name, colour_group_name, nb_ventes "
-                    "FROM ind_top_articles ORDER BY nb_ventes DESC")
-        if top is not None:
-            st.markdown("**Top 20 des articles**")
-            st.dataframe(top, hide_index=True, use_container_width=True)
+        per_min = query("""
+            SELECT
+                date_trunc('minute', scored_at) AS minute,
+                COUNT(*) AS transactions
+            FROM predictions
+            GROUP BY 1
+            ORDER BY 1 DESC
+            LIMIT 60
+        """)
+
+        with left:
+
+            with st.container(key="card_rt_throughput"):
+
+                section(
+                    "Transaction Throughput",
+                    "Transactions scored per minute"
+                )
+
+                if dataframe_available(per_min):
+
+                    per_min = per_min.sort_values("minute")
+
+                    chart = alt.Chart(per_min).mark_bar(
+                        color=BURGUNDY,
+                        cornerRadiusTopLeft=3,
+                        cornerRadiusTopRight=3
+                    ).encode(
+                        x=alt.X("minute:T", title="Time"),
+                        y=alt.Y("transactions:Q", title="Transactions"),
+                        tooltip=["minute:T", "transactions:Q"]
+                    )
+
+                    show_chart(chart, 280)
+
+                else:
+
+                    empty_message("No throughput data available.")
+
+        hist = query("""
+            SELECT proba_rachat
+            FROM predictions
+            ORDER BY scored_at DESC
+            LIMIT 5000
+        """)
+
+        with right:
+
+            with st.container(key="card_rt_probability"):
+
+                section(
+                    "Repurchase Probability",
+                    "Distribution of prediction scores"
+                )
+
+                if dataframe_available(hist):
+
+                    chart = alt.Chart(hist).mark_bar(
+                        color="#697D9B",
+                        cornerRadiusTopLeft=3,
+                        cornerRadiusTopRight=3
+                    ).encode(
+                        x=alt.X(
+                            "proba_rachat:Q",
+                            bin=alt.Bin(step=0.1),
+                            title="Probability"
+                        ),
+                        y=alt.Y("count():Q", title="Transactions"),
+                        tooltip=["count():Q"]
+                    )
+
+                    show_chart(chart, 280)
+
+                else:
+
+                    empty_message("No probability data available.")
+
+        st.markdown("---")
+
+        section("Latest Predictions", "Most recently scored transactions")
+
+        last = query("""
+            SELECT
+                scored_at,
+                transaction_id,
+                LEFT(customer_id, 12) AS client,
+                article_id,
+                t_dat,
+                ROUND(proba_rachat::numeric, 3) AS proba,
+                prediction
+            FROM predictions
+            ORDER BY scored_at DESC, transaction_id
+            LIMIT 15
+        """)
+
+        if dataframe_available(last):
+
+            last = last.copy()
+
+            last["client"] = last["client"].astype(str) + "..."
+
+            last["prediction"] = last["prediction"].map({1: "YES", 0: "NO"})
+
+            last = last.rename(columns={
+                "scored_at": "Scored At",
+                "transaction_id": "Transaction ID",
+                "client": "Customer",
+                "article_id": "Article ID",
+                "t_dat": "Purchase Date",
+                "proba": "Repurchase Probability",
+                "prediction": "Predicted Repurchase"
+            })
+
+            st.dataframe(
+                last,
+                hide_index=True,
+                use_container_width=True
+            )
+
+        else:
+
+            empty_message("No recent predictions available.")
+
+    live_dashboard()
 
 
-# --------------------------------------------------------------------------- modèle
-with tab_model:
-    files = sorted(glob.glob(os.path.join(RESULTS_DIR, "ml_metrics_*.json")))
-    if not files:
-        st.info("Aucun rapport de modèle : lancer batch/train_model.py.")
+# ============================================================
+# PAGE 3 — SALES INTELLIGENCE
+# ============================================================
+
+elif page == "Sales Intelligence":
+
+    section(
+        "Sales Intelligence",
+        "Explore customer behavior, products and fashion categories."
+    )
+
+    cat = query("""
+        SELECT *
+        FROM ind_ventes_par_categorie
+        ORDER BY nb_ventes DESC
+    """)
+
+    rayon = query("""
+        SELECT *
+        FROM ind_ventes_par_rayon
+        ORDER BY nb_ventes DESC
+    """)
+
+    left, right = st.columns(2)
+
+    # PRODUCT CATEGORIES
+
+    with left:
+
+        with st.container(key="card_sales_categories"):
+
+            section("Product Categories", "Transaction volume by category")
+
+            if dataframe_available(cat):
+
+                if "product_group_name" in cat.columns:
+
+                    known_cat = cat[
+                        ~cat["product_group_name"]
+                        .fillna("(inconnu)")
+                        .isin(["(inconnu)", "Unknown", "unknown"])
+                    ].copy()
+
+                    if dataframe_available(known_cat):
+
+                        chart = alt.Chart(known_cat).mark_bar(
+                            color=BURGUNDY,
+                            cornerRadiusEnd=4
+                        ).encode(
+                            y=alt.Y(
+                                "product_group_name:N",
+                                sort="-x",
+                                title=None
+                            ),
+                            x=alt.X("nb_ventes:Q", title="Sales"),
+                            tooltip=[
+                                "product_group_name",
+                                "nb_ventes",
+                                "part_ca_pct"
+                            ]
+                        )
+
+                        show_chart(chart, 350)
+
+                        st.caption(
+                            "Unknown and unreferenced product categories "
+                            "are excluded from this chart."
+                        )
+
+                    else:
+
+                        empty_message("No classified product categories.")
+
+                else:
+
+                    empty_message(
+                        "The category table does not contain "
+                        "product_group_name."
+                    )
+
+            else:
+
+                empty_message("Category information unavailable.")
+
+    # SALES BY DIVISION
+
+    with right:
+
+        with st.container(key="card_sales_division"):
+
+            section("Sales by Division", "Revenue contribution")
+
+            if dataframe_available(rayon):
+
+                if "index_group_name" in rayon.columns:
+
+                    known_rayon = rayon[
+                        ~rayon["index_group_name"]
+                        .fillna("(inconnu)")
+                        .isin(["(inconnu)", "Unknown", "unknown"])
+                    ].copy()
+
+                    if dataframe_available(known_rayon):
+
+                        chart = alt.Chart(known_rayon).mark_arc(
+                            innerRadius=75
+                        ).encode(
+                            theta=alt.Theta("chiffre_affaires:Q"),
+                            color=alt.Color(
+                                "index_group_name:N",
+                                title="Division"
+                            ),
+                            tooltip=[
+                                "index_group_name",
+                                "chiffre_affaires",
+                                "part_ca_pct"
+                            ]
+                        )
+
+                        show_chart(chart, 350)
+
+                    else:
+
+                        empty_message("No classified divisions.")
+
+                else:
+
+                    empty_message(
+                        "The division table does not contain "
+                        "index_group_name."
+                    )
+
+            else:
+
+                empty_message("Division data unavailable.")
+
+    st.markdown("---")
+
+    # CUSTOMER DEMOGRAPHICS
+
+    age = query("""
+        SELECT
+            tranche_age,
+            nb_ventes,
+            nb_clients,
+            chiffre_affaires
+        FROM ind_ventes_par_age
+        ORDER BY nb_ventes DESC
+    """)
+
+    if dataframe_available(age):
+
+        with st.container(key="card_sales_age"):
+
+            section(
+                "Customer Demographics",
+                "Sales distribution by age group"
+            )
+
+            known_age = age[
+                age["tranche_age"].fillna("inconnu") != "inconnu"
+            ].copy()
+
+            if dataframe_available(known_age):
+
+                chart = alt.Chart(known_age).mark_bar(
+                    color=GOLD,
+                    cornerRadiusTopLeft=4,
+                    cornerRadiusTopRight=4
+                ).encode(
+                    x=alt.X("tranche_age:N", title="Age Group"),
+                    y=alt.Y("nb_ventes:Q", title="Transactions"),
+                    tooltip=[
+                        "tranche_age",
+                        "nb_ventes",
+                        "nb_clients",
+                        "chiffre_affaires"
+                    ]
+                )
+
+                show_chart(chart, 280)
+
+            else:
+
+                empty_message("No classified age groups.")
+
     else:
-        rep = json.load(open(files[-1]))
-        d = rep["data"]
-        st.markdown(f"**Question :** ce client va-t-il racheter dans les {d['horizon_days']} prochains jours ? "
-                    f"(variables calculées sur les {d['lookback_days']} jours précédents)")
-        st.caption(f"Historique {d['history_start']} → {d['history_end']} · "
-                   f"entraînement {d['train_rows']} lignes · test {d['test_rows']} lignes "
-                   f"(coupure {d['test_cutoff']}) · taux de réachat {d['train_pos_rate']:.1%}")
 
-        def table(rows):
-            return pd.DataFrame([{"modèle": n, "précision": m["precision"], "rappel": m["recall"],
-                                  "F1": m["f1"], "AUC": m.get("auc")} for n, m in rows])
+        empty_message("Customer demographic data unavailable.")
 
-        st.markdown("**Comparaison des trois techniques (validation)**")
-        st.dataframe(table([("référence : achat < 7 j", rep["validation"]["reference"])]
-                           + list(rep["validation"]["techniques"].items())),
-                     hide_index=True, use_container_width=True)
-        t = rep["tuning"]
-        st.markdown(f"**Technique réglée :** {t['technique']} · meilleurs paramètres `{t['best_params']}`")
-        m = rep["test"]["model"]
-        st.markdown("**Évaluation finale (test)**")
-        st.dataframe(table([("référence : achat < 7 j", rep["test"]["reference"]),
-                            (f"{t['technique']} réglé", m)]), hide_index=True, use_container_width=True)
-        cm = pd.DataFrame({"prédit : réachat": [m["tp"], m["fp"]], "prédit : pas de réachat": [m["fn"], m["tn"]]},
-                          index=["réel : réachat", "réel : pas de réachat"])
-        st.markdown("**Matrice de confusion (test)**")
-        st.dataframe(cm, use_container_width=False)
+    st.markdown("---")
+
+    # SALES CHANNEL
+
+    channel = query("""
+        SELECT *
+        FROM ind_ventes_par_canal
+        ORDER BY nb_ventes DESC
+    """)
+
+    if dataframe_available(channel):
+
+        with st.container(key="card_sales_channel"):
+
+            section(
+                "Sales Channel Analysis",
+                "Distribution across sales channels"
+            )
+
+            channel = channel.copy()
+
+            channel["sales_channel_id"] = (
+                "Channel " + channel["sales_channel_id"].astype(str)
+            )
+
+            chart = alt.Chart(channel).mark_bar(
+                color="#697D9B",
+                cornerRadiusEnd=5
+            ).encode(
+                y=alt.Y("sales_channel_id:N", title=None),
+                x=alt.X("nb_ventes:Q", title="Transactions"),
+                tooltip=[
+                    "sales_channel_id",
+                    "nb_ventes",
+                    "chiffre_affaires",
+                    "part_ventes_pct"
+                ]
+            )
+
+            show_chart(chart, 180)
+
+    else:
+
+        empty_message("Sales channel data unavailable.")
+
+    st.markdown("---")
+
+    # PRODUCT PERFORMANCE
+
+    section("Product Performance", "Best-performing fashion articles")
+
+    # Never use "if top": a DataFrame has no boolean value.
+
+    top = query("""
+        SELECT
+            article_id,
+            prod_name,
+            product_type_name,
+            colour_group_name,
+            nb_ventes,
+            chiffre_affaires
+        FROM ind_top_articles
+        ORDER BY nb_ventes DESC
+        LIMIT 20
+    """)
+
+    if dataframe_available(top):
+
+        st.dataframe(
+            top,
+            hide_index=True,
+            use_container_width=True,
+            column_config={
+                "article_id": "Article ID",
+                "prod_name": "Product",
+                "product_type_name": "Product Type",
+                "colour_group_name": "Color",
+                "nb_ventes": st.column_config.NumberColumn(
+                    "Sales",
+                    format="%d"
+                ),
+                "chiffre_affaires": st.column_config.NumberColumn(
+                    "Revenue",
+                    format="%.2f"
+                )
+            }
+        )
+
+    else:
+
+        empty_message(
+            "Product performance information unavailable. "
+            "Check the ind_top_articles table."
+        )
+
+
+# ============================================================
+# PAGE 4 — MACHINE LEARNING PERFORMANCE
+# ============================================================
+
+elif page == "Machine Learning Performance":
+
+    section(
+        "Machine Learning Performance",
+        "Evaluation of the customer repurchase prediction model."
+    )
+
+    files = sorted(
+        glob.glob(os.path.join(RESULTS_DIR, "ml_metrics_*.json")),
+        key=os.path.getmtime
+    )
+
+    if not files:
+
+        empty_message(
+            "No model evaluation report found. "
+            "Run batch/train_model.py first."
+        )
+
+    else:
+
+        try:
+
+            with open(files[-1], encoding="utf-8") as f:
+                rep = json.load(f)
+
+            d = rep["data"]
+
+            st.markdown("---")
+
+            # PREDICTION OBJECTIVE
+
+            section("Prediction Objective")
+
+            st.markdown(
+                f"**Business question:** Will a customer purchase again "
+                f"within the next **{d['horizon_days']} days**?\n\n"
+                f"The model uses customer behavior from the preceding "
+                f"**{d['lookback_days']} days**."
+            )
+
+            c1, c2, c3 = st.columns(3)
+
+            c1.metric("Training Rows", fmt(d["train_rows"]))
+            c2.metric("Test Rows", fmt(d["test_rows"]))
+            c3.metric(
+                "Training Repurchase Rate",
+                f"{100 * d['train_pos_rate']:.1f}%"
+            )
+
+            st.caption(
+                f"History: {d['history_start']} → {d['history_end']} "
+                f"| Test cutoff: {d['test_cutoff']}"
+            )
+
+            st.markdown("---")
+
+            def metric_table(rows):
+
+                return pd.DataFrame([
+                    {
+                        "Model": name,
+                        "Precision": values["precision"],
+                        "Recall": values["recall"],
+                        "F1 Score": values["f1"],
+                        "AUC": values.get("auc")
+                    }
+                    for name, values in rows
+                ])
+
+            # VALIDATION COMPARISON
+
+            section(
+                "Model Comparison",
+                "Validation performance across three techniques."
+            )
+
+            validation_rows = [
+                (
+                    "Baseline: purchase within 7 days",
+                    rep["validation"]["reference"]
+                )
+            ] + list(rep["validation"]["techniques"].items())
+
+            st.dataframe(
+                metric_table(validation_rows),
+                hide_index=True,
+                use_container_width=True,
+                column_config={
+                    "Precision": st.column_config.NumberColumn(format="%.3f"),
+                    "Recall": st.column_config.NumberColumn(format="%.3f"),
+                    "F1 Score": st.column_config.NumberColumn(format="%.3f"),
+                    "AUC": st.column_config.NumberColumn(format="%.3f")
+                }
+            )
+
+            # HYPERPARAMETER OPTIMIZATION
+
+            st.markdown("---")
+
+            t = rep["tuning"]
+
+            section("Hyperparameter Optimization")
+
+            st.markdown(f"**Selected technique:** {t['technique']}")
+            st.markdown("**Best parameters:**")
+            st.json(t["best_params"])
+
+            # FINAL TEST EVALUATION
+
+            st.markdown("---")
+
+            section(
+                "Final Model Evaluation",
+                "Performance on the independent test dataset."
+            )
+
+            m = rep["test"]["model"]
+
+            test_rows = [
+                ("Baseline", rep["test"]["reference"]),
+                (f"{t['technique']} (tuned)", m)
+            ]
+
+            st.dataframe(
+                metric_table(test_rows),
+                hide_index=True,
+                use_container_width=True,
+                column_config={
+                    "Precision": st.column_config.NumberColumn(format="%.3f"),
+                    "Recall": st.column_config.NumberColumn(format="%.3f"),
+                    "F1 Score": st.column_config.NumberColumn(format="%.3f"),
+                    "AUC": st.column_config.NumberColumn(format="%.3f")
+                }
+            )
+
+            # CONFUSION MATRIX
+
+            st.markdown("---")
+
+            section(
+                "Confusion Matrix",
+                "Actual versus predicted outcomes"
+            )
+
+            cm = pd.DataFrame(
+                {
+                    "Predicted: Repurchase": [m["tp"], m["fp"]],
+                    "Predicted: No Repurchase": [m["fn"], m["tn"]]
+                },
+                index=["Actual: Repurchase", "Actual: No Repurchase"]
+            )
+
+            st.dataframe(cm, use_container_width=True)
+
+            st.caption(
+                "TP: correctly predicted repurchase. "
+                "FP: predicted repurchase but none occurred. "
+                "FN: missed repurchase. "
+                "TN: correctly predicted no repurchase."
+            )
+
+        except (
+            KeyError,
+            ValueError,
+            TypeError,
+            OSError,
+            json.JSONDecodeError
+        ) as exc:
+
+            st.error(
+                f"Unable to read the model evaluation report: {exc}"
+            )
+
+
+# ============================================================
+# 7. FOOTER
+# ============================================================
+
+st.markdown("---")
+
+html("""
+<div class="footer">
+VOGUEMIND &nbsp; | &nbsp; FASHION ANALYTICS PLATFORM<br>
+Powered by Apache Kafka · Apache Spark · HDFS · Spark ML · PostgreSQL
+</div>
+""")
