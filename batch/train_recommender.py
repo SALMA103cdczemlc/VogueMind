@@ -41,6 +41,52 @@ def write_local_csv(df, output_dir):
     )
 
 
+
+def write_postgres_recommendations(df, version):
+    """Persist the Top-K output in PostgreSQL for the Streamlit dashboard."""
+    import psycopg2
+    from psycopg2.extras import execute_values
+    pg = {
+        "host": os.environ.get("POSTGRES_HOST", "postgres"),
+        "port": int(os.environ.get("POSTGRES_PORT", "5432")),
+        "dbname": os.environ.get("POSTGRES_DB", "voguemind"),
+        "user": os.environ.get("POSTGRES_USER", "voguemind"),
+        "password": os.environ.get("POSTGRES_PASSWORD", "voguemind"),
+    }
+    columns = ["customer_id", "rank", "article_id", "prod_name",
+               "product_type_name", "product_group_name", "colour_group_name", "als_score"]
+    rows = [(version,) + tuple(row[c] for c in columns) for row in df.select(*columns).toLocalIterator()]
+    create_sql = """
+        CREATE TABLE IF NOT EXISTS als_recommendations (
+            model_version TEXT NOT NULL, customer_id TEXT NOT NULL,
+            rank INTEGER NOT NULL, article_id TEXT NOT NULL, prod_name TEXT,
+            product_type_name TEXT, product_group_name TEXT, colour_group_name TEXT,
+            als_score DOUBLE PRECISION, generated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (model_version, customer_id, rank)
+        )
+    """
+    insert_sql = """
+        INSERT INTO als_recommendations
+        (model_version, customer_id, rank, article_id, prod_name,
+         product_type_name, product_group_name, colour_group_name, als_score)
+        VALUES %s
+        ON CONFLICT (model_version, customer_id, rank) DO UPDATE SET
+          article_id=EXCLUDED.article_id, prod_name=EXCLUDED.prod_name,
+          product_type_name=EXCLUDED.product_type_name,
+          product_group_name=EXCLUDED.product_group_name,
+          colour_group_name=EXCLUDED.colour_group_name,
+          als_score=EXCLUDED.als_score, generated_at=now()
+    """
+    with psycopg2.connect(**pg, connect_timeout=10) as conn:
+        with conn.cursor() as cur:
+            cur.execute(create_sql)
+            cur.execute("DELETE FROM als_recommendations WHERE model_version=%s", (version,))
+            if rows:
+                execute_values(cur, insert_sql, rows, page_size=2000)
+    print(f"PostgreSQL: {len(rows)} recommendations saved to als_recommendations.")
+    return len(rows)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", default="v1")
@@ -166,6 +212,7 @@ def main():
 
     os.makedirs(RESULTS_DIR, exist_ok=True)
     write_local_csv(recs, OUTPUT_DIR)
+    postgres_rows = write_postgres_recommendations(recs, args.version)
     recs.write.mode("overwrite").parquet(f"{BASE}/models/als_{args.version}_recommendations")
     model.write().overwrite().save(f"{BASE}/models/als_{args.version}")
     customer_model.write().overwrite().save(f"{BASE}/models/als_{args.version}_customer_index")
@@ -185,6 +232,7 @@ def main():
         "precision_at_k": float(eval_summary["precision_at_k"] or 0.0),
         "recall_at_k": float(eval_summary["recall_at_k"] or 0.0),
         "dashboard_users": int(dashboard_users.count()),
+        "postgres_recommendations": int(postgres_rows),
         "model_path": f"{BASE}/models/als_{args.version}"
     }
     with open(os.path.join(RESULTS_DIR, f"als_metrics_{args.version}.json"), "w", encoding="utf-8") as f:
