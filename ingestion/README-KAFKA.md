@@ -39,7 +39,8 @@ Apache Kafka
 Topic : fashion-transactions
     |
     v
-Consommateurs Kafka / Spark Streaming
+Consumers
+
 ```
 
 Le Producer lit les transactions du fichier CSV, les transforme en événements JSON, puis les publie dans Kafka.
