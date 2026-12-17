@@ -280,6 +280,268 @@ div[data-testid="stDataFrame"] {
     padding: 30px 0 5px 0;
 }
 
+
+/* ============================================================
+   VOGUEMIND — EDITORIAL LUXURY DESIGN SYSTEM
+   ============================================================ */
+:root {
+    --vm-ink: #202632;
+    --vm-ink-soft: #343B47;
+    --vm-wine: #7D3C50;
+    --vm-wine-deep: #653044;
+    --vm-champagne: #B69A78;
+    --vm-ivory: #F7F5F1;
+    --vm-paper: #FFFEFC;
+    --vm-line: #EAE5DE;
+    --vm-muted: #817D78;
+}
+html, body, [class*="css"] {
+    font-family: 'DM Sans', sans-serif;
+    color: var(--vm-ink);
+}
+.stApp {
+    background:
+      radial-gradient(ellipse at 92% 0%, rgba(182,154,120,.075), transparent 29%),
+      var(--vm-ivory);
+}
+header[data-testid="stHeader"] {
+    background: rgba(247,245,241,.82);
+    backdrop-filter: blur(12px);
+}
+.block-container {
+    max-width: 1480px;
+    padding: 2.15rem 3.15rem 3.5rem;
+}
+[data-testid="stMainBlockContainer"] {
+    gap: 1.25rem;
+}
+/* Sidebar */
+section[data-testid="stSidebar"],
+section[data-testid="stSidebar"] > div {
+    background: linear-gradient(165deg, #202632 0%, #171D27 100%);
+}
+section[data-testid="stSidebar"] {
+    border-right: 1px solid rgba(255,255,255,.07);
+}
+section[data-testid="stSidebar"] > div {
+    padding: 1.25rem 1rem 1.5rem;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] {
+    gap: 7px;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
+    min-height: 43px;
+    padding: 10px 13px;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    color: #E8E4DF;
+    transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+    background: rgba(255,255,255,.065);
+    border-color: rgba(255,255,255,.08);
+    transform: translateX(2px);
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+    background: rgba(125,60,80,.38);
+    border-color: rgba(214,177,159,.22);
+    box-shadow: inset 3px 0 0 #C5A17F;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label p {
+    color: #F4F0EA !important;
+    font-size: 12.5px !important;
+    letter-spacing: .1px;
+}
+section[data-testid="stSidebar"] hr {
+    margin: 1.15rem 0;
+    border-color: rgba(255,255,255,.11);
+}
+/* Hero */
+.hero {
+    min-height: 222px;
+    padding: 38px 44px 34px;
+    border: 1px solid rgba(255,255,255,.08);
+    border-radius: 17px;
+    margin: 0 0 31px;
+    background:
+      radial-gradient(ellipse at 88% 18%, rgba(182,154,120,.22), transparent 34%),
+      linear-gradient(115deg, #202632 0%, #2B303B 58%, #49313D 100%);
+    box-shadow: 0 15px 38px rgba(32,38,50,.12);
+}
+.hero:after {
+    content: "V";
+    position: absolute;
+    right: 7%;
+    top: -56px;
+    font-family: 'Playfair Display', serif;
+    font-size: 285px;
+    line-height: 1;
+    color: rgba(255,255,255,.035);
+    pointer-events: none;
+}
+.hero-label {
+    color: #D5B99A;
+    font-size: 10px;
+    letter-spacing: 3.3px;
+    font-weight: 700;
+}
+.hero-title {
+    font-size: clamp(38px, 4vw, 52px);
+    letter-spacing: -.8px;
+    line-height: 1.12;
+    margin: 11px 0 9px;
+}
+.hero-subtitle {
+    color: #D9D7D4;
+    font-size: 13px;
+    letter-spacing: .15px;
+}
+.hero-tag {
+    margin-top: 20px;
+    padding: 7px 12px;
+    border-radius: 5px;
+    background: rgba(255,255,255,.055);
+    border: 1px solid rgba(214,185,154,.32);
+    color: #E1CBB4;
+    font-size: 9px;
+    letter-spacing: 1.5px;
+}
+/* Section hierarchy */
+.section-title {
+    color: var(--vm-ink);
+    font-family: 'Playfair Display', serif;
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: -.25px;
+    line-height: 1.25;
+    margin: 9px 0 5px;
+}
+.section-subtitle {
+    color: var(--vm-muted);
+    font-size: 11.5px;
+    line-height: 1.55;
+    margin: 0 0 17px;
+}
+/* KPI tiles */
+div[data-testid="stMetric"] {
+    min-height: 112px;
+    padding: 18px 19px 16px;
+    background: var(--vm-paper);
+    border: 1px solid var(--vm-line);
+    border-radius: 11px;
+    box-shadow: 0 4px 15px rgba(39,34,29,.025);
+    transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+}
+div[data-testid="stMetric"]:hover {
+    transform: translateY(-2px);
+    border-color: #D9CBBE;
+    box-shadow: 0 9px 22px rgba(39,34,29,.055);
+}
+div[data-testid="stMetricLabel"] {
+    color: #817B75;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .45px;
+    text-transform: uppercase;
+}
+div[data-testid="stMetricValue"] {
+    color: var(--vm-ink);
+    font-size: clamp(21px, 2vw, 27px);
+    font-weight: 700;
+    letter-spacing: -.7px;
+    padding-top: 7px;
+}
+div[data-testid="stMetricDelta"] {
+    font-size: 10px;
+}
+/* Chart panels */
+div[class*="st-key-card"] {
+    height: 100%;
+    padding: 17px 19px 12px;
+    background: var(--vm-paper);
+    border: 1px solid var(--vm-line);
+    border-radius: 12px;
+    box-shadow: 0 5px 18px rgba(39,34,29,.025);
+}
+div[class*="st-key-card"] .section-title {
+    font-size: 20px;
+}
+div[data-testid="stAltairChart"] {
+    border-radius: 8px;
+    overflow: hidden;
+}
+div[data-testid="stAltairChart"] svg {
+    background: transparent;
+}
+/* Tables */
+div[data-testid="stDataFrame"] {
+    background: var(--vm-paper);
+    border: 1px solid var(--vm-line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+div[data-testid="stDataFrame"] [role="grid"] {
+    font-size: 11px;
+}
+div[data-testid="stDataFrame"] [role="columnheader"] {
+    background: #F3EFE9;
+    color: #615B55;
+    font-weight: 700;
+}
+div[data-testid="stCaptionContainer"] p,
+.stCaption {
+    color: #89837C;
+    font-size: 10.5px;
+}
+/* Alerts and separators */
+div[data-testid="stAlert"] {
+    border-radius: 9px;
+    border: 1px solid #E8DED3;
+    background: #FBF8F3;
+}
+hr {
+    border-color: #E9E3DB;
+    margin: 1.35rem 0;
+}
+.stMarkdown p {
+    line-height: 1.65;
+    color: #5D5A56;
+}
+/* Buttons */
+.stButton button {
+    background: var(--vm-wine);
+    color: #fff;
+    border: 1px solid var(--vm-wine);
+    border-radius: 7px;
+    padding: .48rem 1rem;
+    font-weight: 600;
+    transition: all .18s ease;
+}
+.stButton button:hover {
+    background: var(--vm-wine-deep);
+    border-color: var(--vm-wine-deep);
+    color: #fff;
+    transform: translateY(-1px);
+}
+/* Footer */
+.footer {
+    color: #969087;
+    font-size: 9px;
+    letter-spacing: 1.25px;
+    line-height: 2;
+    padding: 26px 0 5px;
+}
+/* Responsive */
+@media (max-width: 900px) {
+    .block-container { padding: 1.25rem 1.1rem 2rem; }
+    .hero { padding: 29px 25px; min-height: 195px; }
+    .hero:after { right: 1%; font-size: 210px; }
+    .hero-title { font-size: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *:before, *:after { transition: none !important; }
+}
+
 </style>
 """)
 
@@ -322,10 +584,36 @@ def empty_message(message):
 
 
 def show_chart(chart, height=300):
-    st.altair_chart(
-        chart.properties(height=height),
-        use_container_width=True
+    """Apply one consistent, editorial chart theme across the dashboard."""
+    styled = (
+        chart
+        .configure_axis(
+            labelFont="DM Sans",
+            titleFont="DM Sans",
+            labelColor="#77736F",
+            titleColor="#514D4A",
+            titleFontSize=11,
+            labelFontSize=10,
+            gridColor="#EEE9E3",
+            domain=False,
+            tickColor="#EEE9E3",
+            labelPadding=8,
+            titlePadding=12,
+        )
+        .configure_legend(
+            labelFont="DM Sans",
+            titleFont="DM Sans",
+            labelColor="#514D4A",
+            titleColor="#514D4A",
+            labelFontSize=10,
+            titleFontSize=11,
+            orient="bottom",
+            padding=12,
+        )
+        .configure_view(stroke=None)
+        .properties(height=height, background="#FFFEFC", padding=12)
     )
+    st.altair_chart(styled, use_container_width=True)
 
 
 def dataframe_available(df):
