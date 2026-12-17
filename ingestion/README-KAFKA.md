@@ -81,12 +81,14 @@ Depuis la racine du projet :
 ```powershell
 python -m pip install -r .\ingestion\requirements.txt
 ```
+Cette commande installe les dépendances définies dans requirements.txt, notamment pandas et kafka-python.
 
 ## 6. Démarrage de Kafka
 
 ```powershell
 docker compose -f .\infra\kafka-compose.yml up -d
 ```
+Cette commande démarre les services définis dans le fichier de configuration Docker Compose en arrière-plan.
 
 Vérifier le conteneur :
 
@@ -97,6 +99,7 @@ docker compose -f .\infra\kafka-compose.yml ps
 Kafka est accessible depuis Windows sur `localhost:9092` et depuis les conteneurs du réseau Docker `voguemind-net` sur `kafka:29092`.
 
 ## 7. Exécution du producer
+Le script producer.py permet de lire les transactions du fichier CSV et de les publier dans le topic fashion-transactions.
 
 Envoyer 3 transactions pour un test rapide :
 
