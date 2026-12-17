@@ -1,12 +1,19 @@
 # VogueMind — Pipeline d'ingestion Apache Kafka
 
-## 1. Présentation
+## 1. Objectif du module
+Ce module permet de mettre en place un pipeline d’ingestion de données en temps réel à l’aide d’Apache Kafka.
 
-VogueMind est un projet Big Data utilisant le dataset H&M Personalized Fashion Recommendations.
+Il a pour rôle de :
 
-Ce module permet de lire les transactions H&M depuis un fichier CSV et de les publier dans Apache Kafka sous forme d'événements JSON.
+Lire les transactions depuis le fichier transactions_train.csv.
 
-**Responsable :** Personne 1 — Ingestion des données.
+Transformer chaque transaction en événement au format JSON.
+
+Envoyer les événements vers un topic Kafka nommé fashion-transactions.
+
+Permettre aux consommateurs de récupérer les événements publiés.
+
+**Responsable :** Safae Benhaddou — Ingestion des données.
 
 ## 2. Technologies utilisées
 
@@ -35,7 +42,9 @@ Topic : fashion-transactions
 Consommateurs Kafka / Spark Streaming
 ```
 
-L'intégration avec Spark Streaming constitue une étape distincte du projet.
+Le Producer lit les transactions du fichier CSV, les transforme en événements JSON, puis les publie dans Kafka.
+
+Les Consumers peuvent ensuite lire les messages depuis le topic.
 
 ## 4. Organisation des fichiers
 
