@@ -29,7 +29,11 @@ if metric_files:
 csv_files = glob.glob(os.path.join(CSV_DIR, "part-*.csv"))
 if not csv_files:
     st.info("No ALS recommendations found yet. Run batch/train_recommender.py inside the Spark container.")
-    st.code("docker compose exec spark-master /opt/spark/bin/spark-submit /opt/voguemind/batch/train_recommender.py --version v1 --top-k 10", language="bash)
+    st.code(
+        "docker compose exec spark-master /opt/spark/bin/spark-submit "
+        "/opt/voguemind/batch/train_recommender.py --version v1 --top-k 10",
+        language="bash"
+    )
     st.stop()
 
 try:
