@@ -546,6 +546,165 @@ hr {
 """)
 
 
+
+# ============================================================
+# VOGUEMIND — SIGNATURE EDITORIAL REDESIGN
+# Presentation-only overrides. Data, SQL, navigation and ML logic
+# remain unchanged.
+# ============================================================
+html("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
+
+:root {
+  --ink:#24232A; --muted:#858079; --wine:#74384B; --wine2:#512637;
+  --rose:#B98787; --sand:#C7AA86; --paper:#FFFDF9; --canvas:#F2EFEA;
+  --line:#E7E0D8; --green:#557B68;
+}
+.stApp { background:var(--canvas); color:var(--ink); }
+html, body, [class*="css"] { font-family:'DM Sans',sans-serif; }
+header[data-testid="stHeader"] { background:rgba(242,239,234,.88); backdrop-filter:blur(14px); }
+.block-container { max-width:1540px; padding:2.25rem 3.2rem 3rem; }
+[data-testid="stMainBlockContainer"] { gap:1.35rem; }
+
+/* Navigation rail */
+section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {
+  background:linear-gradient(180deg,#29252B 0%,#1D1B20 100%);
+}
+section[data-testid="stSidebar"] { border-right:1px solid rgba(255,255,255,.08); }
+section[data-testid="stSidebar"] > div { padding:1.35rem 1.05rem 1.6rem; }
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] { gap:8px; }
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label {
+  padding:12px 13px; min-height:46px; border:1px solid transparent;
+  border-radius:8px; transition:all .2s ease;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:hover {
+  background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.09);
+  transform:translateX(3px);
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {
+  background:linear-gradient(100deg,rgba(116,56,75,.58),rgba(116,56,75,.18));
+  border-color:rgba(201,164,145,.24); box-shadow:inset 3px 0 #C7AA86;
+}
+section[data-testid="stSidebar"] [data-testid="stRadio"] label p {
+  color:#F5F0EA!important; font-size:12px!important; font-weight:600;
+  letter-spacing:.2px;
+}
+section[data-testid="stSidebar"] hr { border-color:rgba(255,255,255,.12); margin:1.2rem 0; }
+
+/* Editorial masthead */
+.hero {
+  min-height:250px; padding:43px 48px 39px; margin:0 0 34px;
+  border-radius:3px; border:1px solid rgba(255,255,255,.12);
+  background:
+    radial-gradient(circle at 83% 22%,rgba(199,170,134,.25),transparent 22%),
+    radial-gradient(circle at 100% 100%,rgba(185,135,135,.19),transparent 35%),
+    linear-gradient(112deg,#28252B 0%,#382A31 58%,#5A3443 100%);
+  box-shadow:0 18px 45px rgba(41,32,37,.13);
+}
+.hero:after {
+  content:"V"; position:absolute; right:8%; top:-66px;
+  font-family:'Playfair Display',serif; font-size:320px; line-height:1;
+  color:rgba(255,255,255,.045); pointer-events:none;
+}
+.hero-label { color:#D8BDA2; font-size:9px; letter-spacing:4px; font-weight:700; }
+.hero-title {
+  font-family:'Playfair Display',serif; font-size:clamp(43px,5vw,61px);
+  letter-spacing:-1.2px; line-height:1.05; margin:14px 0 12px;
+}
+.hero-subtitle { color:#E1DAD5; font-size:13px; letter-spacing:.15px; }
+.hero-tag {
+  margin-top:23px; padding:8px 13px; border-radius:2px;
+  background:rgba(255,255,255,.055); border:1px solid rgba(216,189,162,.32);
+  color:#E5CDB5; font-size:9px; letter-spacing:1.7px;
+}
+
+/* Type hierarchy */
+.section-title {
+  font-family:'Playfair Display',serif; color:#302A2D;
+  font-size:25px; font-weight:600; letter-spacing:-.35px;
+  line-height:1.25; margin:10px 0 5px;
+}
+.section-subtitle { color:#898178; font-size:11px; letter-spacing:.15px; margin:0 0 18px; }
+.stMarkdown p { color:#625D58; line-height:1.7; }
+.stCaption, [data-testid="stCaptionContainer"] p { color:#938B82; font-size:10px; }
+
+/* KPI cards */
+div[data-testid="stMetric"] {
+  min-height:126px; padding:20px 19px 16px; position:relative;
+  background:var(--paper); border:1px solid var(--line); border-radius:3px;
+  box-shadow:0 5px 18px rgba(49,39,33,.035);
+  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;
+}
+div[data-testid="stMetric"]:before {
+  content:""; position:absolute; left:0; top:0; bottom:0; width:3px;
+  background:linear-gradient(180deg,var(--sand),var(--rose)); opacity:.9;
+}
+div[data-testid="stMetric"]:hover {
+  transform:translateY(-3px); border-color:#D6C7B8;
+  box-shadow:0 12px 26px rgba(49,39,33,.075);
+}
+div[data-testid="stMetricLabel"] {
+  color:#817970; font-size:9px; font-weight:700; letter-spacing:1.1px;
+  text-transform:uppercase;
+}
+div[data-testid="stMetricValue"] {
+  color:#302A2D; font-size:clamp(22px,2.1vw,29px); font-weight:700;
+  letter-spacing:-.9px; padding-top:9px;
+}
+div[data-testid="stMetricDelta"] { font-size:10px; }
+
+/* Chart surfaces */
+div[class*="st-key-card"] {
+  height:100%; padding:20px 21px 14px; background:var(--paper);
+  border:1px solid var(--line); border-radius:3px;
+  box-shadow:0 6px 22px rgba(49,39,33,.035);
+}
+div[class*="st-key-card"] .section-title { font-size:21px; }
+div[data-testid="stAltairChart"] { border-radius:2px; overflow:hidden; }
+div[data-testid="stAltairChart"] svg { background:transparent; }
+
+/* Tables & controls */
+div[data-testid="stDataFrame"] {
+  background:var(--paper); border:1px solid var(--line);
+  border-radius:3px; overflow:hidden;
+}
+div[data-testid="stDataFrame"] [role="grid"] { font-size:11px; }
+div[data-testid="stDataFrame"] [role="columnheader"] {
+  background:#F0EBE4; color:#5E554F; font-weight:700;
+}
+div[data-testid="stAlert"] {
+  border:1px solid #E7DCD0; border-radius:3px; background:#FBF7F1;
+}
+.stButton button {
+  background:var(--wine); color:#fff; border:1px solid var(--wine);
+  border-radius:2px; padding:.55rem 1.1rem; font-weight:700;
+  letter-spacing:.25px; transition:all .2s ease;
+}
+.stButton button:hover {
+  background:var(--wine2); border-color:var(--wine2); color:#fff;
+  transform:translateY(-1px);
+}
+div[data-baseweb="select"] > div, div[data-baseweb="input"] > div,
+div[data-baseweb="textarea"] > div {
+  border-radius:3px!important; border-color:#DED5CB!important;
+}
+hr { border-color:#E5DED5; margin:1.5rem 0; }
+.footer {
+  color:#938A80; font-size:9px; letter-spacing:1.8px;
+  line-height:2.1; padding:30px 0 8px;
+}
+@media (max-width:1000px) {
+  .block-container { padding:1.3rem 1.2rem 2rem; }
+  .hero { padding:30px 25px; min-height:205px; }
+  .hero:after { right:0; font-size:220px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*:before,*:after { transition:none!important; }
+}
+</style>
+""")
+
 # ============================================================
 # 4. DATABASE FUNCTIONS
 # ============================================================
