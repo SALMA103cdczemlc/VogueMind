@@ -1,10 +1,11 @@
-# Tableau de bord VogueMind (Streamlit) — lit la base de restitution PostgreSQL
+# Tableau de bord VogueMind (Streamlit) — analytics et recommandations ALS
 FROM python:3.11-slim
 
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
+COPY pages ./pages
 COPY .streamlit ./.streamlit
 
 EXPOSE 8501
