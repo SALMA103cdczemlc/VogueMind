@@ -113,12 +113,7 @@ def show_chart(chart, height=300):
 
     chart = chart.properties(
         width="container",
-        height=height,
-        autosize=alt.AutoSize(
-            type="fit",
-            contains="padding",
-            resize=True
-        )
+        height=height
     ).configure_view(
         strokeOpacity=0
     ).configure(
