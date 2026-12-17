@@ -61,8 +61,18 @@ VogueMind/
     ├── requirements.txt
     └── README-KAFKA.md
 ```
+### Description des principaux fichiers
 
-Le dataset complet n'est pas publié sur GitHub.
+| Fichier / Dossier | Description |
+|---|---|
+| `data/` | Contient les données sources du projet. |
+| `transactions_train.csv` | Fichier contenant les transactions H&M. |
+| `infra/` | Contient les fichiers de configuration de l'infrastructure. |
+| `kafka-compose.yml` | Configuration du déploiement de Kafka avec Docker Compose. |
+| `producer.py` | Lit les transactions et les envoie vers Kafka. |
+| `consumer.py` | Récupère et affiche les messages Kafka. |
+| `requirements.txt` | Liste les dépendances Python nécessaires. |
+| `README-KAFKA.md` | Documentation du module d'ingestion Kafka. |
 
 ## 5. Installation des dépendances
 
