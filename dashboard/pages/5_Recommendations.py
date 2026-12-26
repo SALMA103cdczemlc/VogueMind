@@ -7,25 +7,8 @@ import streamlit as st
 
 RESULTS_DIR = os.environ.get("VOGUEMIND_RESULTS", "/app/results")
 CSV_DIR = os.path.join(RESULTS_DIR, "recommendations_als")
-PARQUET_PATH = os.environ.get(
-    "VOGUEMIND_PRODUCTS_PARQUET",
-    "/app/data/hm_ecommerce_products_enriched.parquet"
-)
+IMAGES_DIR = os.environ.get("VOGUEMIND_IMAGES_DIR", "/app/images")
 CARDS_PER_ROW = 3
-
-
-@st.cache_data(show_spinner="Loading H&M product image references...")
-def load_product_images(parquet_path):
-    """Load only article IDs and image URLs from the local H&M product catalogue."""
-    if not os.path.isfile(parquet_path):
-        return pd.DataFrame(columns=["article_id", "image_url"])
-
-    products = pd.read_parquet(parquet_path, columns=["article_id", "image_url"])
-    products["article_id"] = products["article_id"].astype("string").str.strip().str.zfill(10)
-    products["image_url"] = products["image_url"].astype("string").str.strip()
-    products = products.dropna(subset=["article_id", "image_url"])
-    products = products[products["image_url"].str.startswith(("http://", "https://"))]
-    return products.drop_duplicates(subset=["article_id"]).set_index("article_id")
 
 
 def normalize_article_id(article_id):
@@ -38,12 +21,23 @@ def normalize_article_id(article_id):
     return value if len(value) == 10 and value.isdigit() else None
 
 
-def get_article_image_url(article_id, products):
+@st.cache_data(show_spinner="Indexing local product photos...")
+def load_local_image_index(images_dir):
+    """Build article_id -> local JPG path index from the mounted H&M images."""
+    index = {}
+    if not os.path.isdir(images_dir):
+        return index
+    for path in glob.iglob(os.path.join(images_dir, "**", "*.jpg"), recursive=True):
+        article_id = os.path.splitext(os.path.basename(path))[0]
+        normalized = normalize_article_id(article_id)
+        if normalized and normalized not in index:
+            index[normalized] = path
+    return index
+
+
+def get_article_image_path(article_id, image_index):
     normalized_id = normalize_article_id(article_id)
-    if normalized_id is None or products.empty or normalized_id not in products.index:
-        return None
-    url = products.at[normalized_id, "image_url"]
-    return str(url) if pd.notna(url) else None
+    return image_index.get(normalized_id) if normalized_id else None
 
 
 st.set_page_config(page_title="VogueMind | Recommendations", page_icon="✦", layout="wide")
@@ -110,27 +104,18 @@ if "rank" in customer_recs.columns:
 st.subheader("Recommended items")
 st.caption("Previously purchased items are filtered out by the ALS recommendation pipeline.")
 
-if not os.path.isfile(PARQUET_PATH):
-    st.warning(
-        "H&M product catalogue not found. Place "
-        "`hm_ecommerce_products_enriched.parquet` in the project's data/ folder."
-    )
-    product_images = pd.DataFrame(columns=["image_url"])
-else:
-    try:
-        product_images = load_product_images(PARQUET_PATH)
-    except (OSError, ValueError, ImportError, KeyError) as exc:
-        st.error(f"Unable to read the H&M product catalogue: {exc}")
-        st.stop()
-
-image_urls = customer_recs["article_id"].apply(
-    lambda article_id: get_article_image_url(article_id, product_images)
+image_index = load_local_image_index(IMAGES_DIR)
+image_paths = customer_recs["article_id"].apply(
+    lambda article_id: get_article_image_path(article_id, image_index)
 )
-available_images = int(image_urls.notna().sum())
+available_images = int(image_paths.notna().sum())
 st.caption(
-    f"{len(customer_recs)} recommendations · "
-    f"{available_images} product photos available"
+    f"{len(customer_recs)} recommendations · {available_images} local product photos available "
+    f"({len(image_index):,} images indexed)"
 )
+
+if not image_index:
+    st.warning(f"No JPG images were found in {IMAGES_DIR}. Check the Docker image volume mount.")
 
 records = customer_recs.to_dict("records")
 for start in range(0, len(records), CARDS_PER_ROW):
@@ -138,12 +123,12 @@ for start in range(0, len(records), CARDS_PER_ROW):
     for column, item in zip(columns, records[start:start + CARDS_PER_ROW]):
         with column:
             article_id = item.get("article_id", "—")
-            image_url = get_article_image_url(article_id, product_images)
+            image_path = get_article_image_path(article_id, image_index)
 
-            if image_url:
-                st.image(image_url, use_column_width=True)
+            if image_path and os.path.isfile(image_path):
+                st.image(image_path, use_column_width=True)
             else:
-                st.info("Product photo unavailable")
+                st.info("Product photo unavailable for this article ID")
 
             rank = item.get("rank", "—")
             st.markdown(f"**#{rank} · {item.get('prod_name') or 'Recommended item'}**")
