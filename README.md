@@ -51,6 +51,7 @@ results/
    code .
    ```
 3. Copier les fichiers CSV H&M dans le dossier local `data/` (les données ne sont pas versionnées sur GitHub). Il faut au minimum `transactions_train.csv` et `articles.csv`; `customers.csv` est facultatif.
+4. Pour afficher les photos des articles recommandés, télécharger également le dossier `images/` du dataset H&M et le placer sous `data/images/`. Conserver la structure d'origine : `data/images/010/0108775015.jpg` (sous-dossier correspondant aux trois premiers chiffres de l'identifiant). Les photos ne sont pas nécessaires à l'entraînement ALS : elles sont montées en lecture seule dans le conteneur Streamlit.
 4. Si les volumes HDFS externes ne sont pas présents sur la machine, les créer une seule fois :
    ```bash
    docker volume create infra_namenode_data
