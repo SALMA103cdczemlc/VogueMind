@@ -141,7 +141,7 @@ for start in range(0, len(records), CARDS_PER_ROW):
             image_url = get_article_image_url(article_id, product_images)
 
             if image_url:
-                st.image(image_url, use_container_width=True)
+                st.image(image_url, use_column_width=True)
             else:
                 st.info("Product photo unavailable")
 
