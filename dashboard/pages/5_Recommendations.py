@@ -7,25 +7,43 @@ import streamlit as st
 
 RESULTS_DIR = os.environ.get("VOGUEMIND_RESULTS", "/app/results")
 CSV_DIR = os.path.join(RESULTS_DIR, "recommendations_als")
-IMAGES_DIR = os.environ.get("VOGUEMIND_IMAGES_DIR", "/app/images")
+PARQUET_PATH = os.environ.get(
+    "VOGUEMIND_PRODUCTS_PARQUET",
+    "/app/data/hm_ecommerce_products_enriched.parquet"
+)
 CARDS_PER_ROW = 3
 
 
-def article_image_path(article_id):
-    """Resolve an H&M article ID to its image in images/<first3>/<article_id>.jpg."""
+@st.cache_data(show_spinner="Loading H&M product image references...")
+def load_product_images(parquet_path):
+    """Load only article IDs and image URLs from the local H&M product catalogue."""
+    if not os.path.isfile(parquet_path):
+        return pd.DataFrame(columns=["article_id", "image_url"])
+
+    products = pd.read_parquet(parquet_path, columns=["article_id", "image_url"])
+    products["article_id"] = products["article_id"].astype("string").str.strip().str.zfill(10)
+    products["image_url"] = products["image_url"].astype("string").str.strip()
+    products = products.dropna(subset=["article_id", "image_url"])
+    products = products[products["image_url"].str.startswith(("http://", "https://"))]
+    return products.drop_duplicates(subset=["article_id"]).set_index("article_id")
+
+
+def normalize_article_id(article_id):
     if pd.isna(article_id):
         return None
+    value = str(article_id).strip()
+    if value.endswith(".0"):
+        value = value[:-2]
+    value = value.zfill(10)
+    return value if len(value) == 10 and value.isdigit() else None
 
-    article_id = str(article_id).strip()
-    if article_id.endswith(".0"):
-        article_id = article_id[:-2]
-    article_id = article_id.zfill(10)
 
-    if len(article_id) != 10 or not article_id.isdigit():
+def get_article_image_url(article_id, products):
+    normalized_id = normalize_article_id(article_id)
+    if normalized_id is None or products.empty or normalized_id not in products.index:
         return None
-
-    path = os.path.join(IMAGES_DIR, article_id[:3], f"{article_id}.jpg")
-    return path if os.path.isfile(path) else None
+    url = products.at[normalized_id, "image_url"]
+    return str(url) if pd.notna(url) else None
 
 
 st.set_page_config(page_title="VogueMind | Recommendations", page_icon="✦", layout="wide")
@@ -92,8 +110,23 @@ if "rank" in customer_recs.columns:
 st.subheader("Recommended items")
 st.caption("Previously purchased items are filtered out by the ALS recommendation pipeline.")
 
-image_paths = customer_recs["article_id"].apply(article_image_path)
-available_images = int(image_paths.notna().sum())
+if not os.path.isfile(PARQUET_PATH):
+    st.warning(
+        "H&M product catalogue not found. Place "
+        "`hm_ecommerce_products_enriched.parquet` in the project's data/ folder."
+    )
+    product_images = pd.DataFrame(columns=["image_url"])
+else:
+    try:
+        product_images = load_product_images(PARQUET_PATH)
+    except (OSError, ValueError, ImportError, KeyError) as exc:
+        st.error(f"Unable to read the H&M product catalogue: {exc}")
+        st.stop()
+
+image_urls = customer_recs["article_id"].apply(
+    lambda article_id: get_article_image_url(article_id, product_images)
+)
+available_images = int(image_urls.notna().sum())
 st.caption(
     f"{len(customer_recs)} recommendations · "
     f"{available_images} product photos available"
@@ -105,10 +138,10 @@ for start in range(0, len(records), CARDS_PER_ROW):
     for column, item in zip(columns, records[start:start + CARDS_PER_ROW]):
         with column:
             article_id = item.get("article_id", "—")
-            image_path = article_image_path(article_id)
+            image_url = get_article_image_url(article_id, product_images)
 
-            if image_path:
-                st.image(image_path, use_container_width=True)
+            if image_url:
+                st.image(image_url, use_container_width=True)
             else:
                 st.info("Product photo unavailable")
 
