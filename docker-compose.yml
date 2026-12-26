@@ -481,12 +481,14 @@ services:
       POSTGRES_USER: voguemind
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-voguemind}
       VOGUEMIND_RESULTS: /app/results
+      VOGUEMIND_IMAGES_DIR: /app/images
 
     ports:
       - "8501:8501"
 
     volumes:
       - ./results:/app/results:ro
+      - ./data/images:/app/images:ro
 
     depends_on:
       postgres:
