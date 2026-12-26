@@ -50,8 +50,8 @@ results/
    git checkout feature/als-personalized-recommendations
    code .
    ```
-3. Copier les fichiers CSV H&M dans le dossier local `data/` (les données ne sont pas versionnées sur GitHub). Il faut au minimum `transactions_train.csv` et `articles.csv`; `customers.csv` est facultatif.
-4. Pour afficher les photos des articles recommandés, télécharger également le dossier `images/` du dataset H&M et le placer sous `data/images/`. Conserver la structure d'origine : `data/images/010/0108775015.jpg` (sous-dossier correspondant aux trois premiers chiffres de l'identifiant). Les photos ne sont pas nécessaires à l'entraînement ALS : elles sont montées en lecture seule dans le conteneur Streamlit.
+3. Copier les fichiers CSV H&M dans le dossier local `data/` (les données ne sont pas versionnées sur GitHub). Il faut au minimum `transactions_train.csv` et `articles.csv`; `customers.csv` est facultatif. Pour les photos des recommandations, ajouter `hm_ecommerce_products_enriched.parquet`.
+4. Pour afficher les photos des articles recommandés, placer `hm_ecommerce_products_enriched.parquet` dans `data/`. Le dashboard lit uniquement les colonnes `article_id` et `image_url`; le fichier est monté en lecture seule dans le conteneur Streamlit. Les images sont chargées depuis leurs URLs, sans télécharger le dossier complet `images/`.
 4. Si les volumes HDFS externes ne sont pas présents sur la machine, les créer une seule fois :
    ```bash
    docker volume create infra_namenode_data
